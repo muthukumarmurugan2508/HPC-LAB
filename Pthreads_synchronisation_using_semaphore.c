@@ -22,8 +22,9 @@ sem_t empty;
 sem_t full;
 pthread_mutex_t mutex;
 FILE *fp;
-void generate_string(char *str) {
-    int len = (rand() % 5) + 5; 
+void generate_string(char *str, size_t size) {
+    int len = (rand() % 5) + 5;
+    if ((size_t)len >= size) len = (int)size - 1;
     for (int i = 0; i < len; i++) {
         str[i] = 'a' + (rand() % 26);
     }
@@ -32,7 +33,7 @@ void generate_string(char *str) {
 void *server(void *arg) {
     for (int i = 0; i < TOTAL_STRINGS; i++) {
         StringTask t;
-        generate_string(t.data);
+        generate_string(t.data, sizeof(t.data));
         t.task_type = rand() % 3;
 
         sem_wait(&empty);
@@ -64,7 +65,7 @@ void *worker(void *arg) {
             int len = strlen(t.data);
             for (int i = 0; i < len; i++) rev[i] = t.data[len - 1 - i];
             rev[len] = '\0';
-            sprintf(result, "Thread %d [REVERSE]: %s -> %s\n", thread_id, t.data, rev);
+            snprintf(result, sizeof(result), "Thread %d [REVERSE]: %s -> %s\n", thread_id, t.data, rev);
         }
         else if (t.task_type == 1) {
             int len = strlen(t.data);
@@ -75,14 +76,14 @@ void *worker(void *arg) {
                     break;
                 }
             }
-            sprintf(result, "Thread %d [PALINDROME]: %s -> %s\n", thread_id, t.data, is_pal ? "YES" : "NO");
+            snprintf(result, sizeof(result), "Thread %d [PALINDROME]: %s -> %s\n", thread_id, t.data, is_pal ? "YES" : "NO");
         }
         else {
             int count = 0;
             for (int i = 0; t.data[i]; i++) {
                 if (t.data[i] == 'a') count++;
             }
-            sprintf(result, "Thread %d [FREQ of 'a']: %s -> %d\n", thread_id, t.data, count);
+            snprintf(result, sizeof(result), "Thread %d [FREQ of 'a']: %s -> %d\n", thread_id, t.data, count);
         }
 
         // Print and Save to file

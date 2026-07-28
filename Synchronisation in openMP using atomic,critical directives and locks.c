@@ -20,7 +20,7 @@ int main() {
         int id = omp_get_thread_num();
         if (id < producers) {
             char fname[20];
-            sprintf(fname, "file%d.txt", id + 1);
+            snprintf(fname, sizeof(fname), "file%d.txt", id + 1);
             FILE *fp = fopen(fname, "r");
             if (fp != NULL) {
                 char line[MAXLINE];
@@ -29,7 +29,7 @@ int main() {
                     while (!inserted) {
                         omp_set_lock(&lock);
                         if (count < SIZE) {
-                            strcpy(buffer[count], line);
+                            snprintf(buffer[count], MAXLINE, "%s", line);
                             count++;
                             inserted = 1;
                         }
@@ -50,7 +50,7 @@ int main() {
                 omp_set_lock(&lock);
                 if (count > 0) {
                     count--;
-                    strcpy(line, buffer[count]);
+                    snprintf(line, sizeof(line), "%s", buffer[count]);
                     taken = 1;
                 }
                 omp_unset_lock(&lock);
