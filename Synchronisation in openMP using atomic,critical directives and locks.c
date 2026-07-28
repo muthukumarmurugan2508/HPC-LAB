@@ -3,17 +3,17 @@
 #include <string.h>
 #include <omp.h>
 
-#define SIZE 10       
-#define MAXLINE 100   
+#include "src/text_filter.h"
 
-char buffer[SIZE][MAXLINE];
-int count = 0;
+LineBuffer buffer;
 int finished_producers = 0;
-const char *search_word = "important"; 
+const char *search_word = "important";
 omp_lock_t lock;
+
 int main() {
     int producers = 2;
     int consumers = 2;
+    line_buffer_init(&buffer);
     omp_init_lock(&lock);
     #pragma omp parallel num_threads(producers + consumers)
     {
@@ -28,35 +28,27 @@ int main() {
                     int inserted = 0;
                     while (!inserted) {
                         omp_set_lock(&lock);
-                        if (count < SIZE) {
-                            strcpy(buffer[count], line);
-                            count++;
-                            inserted = 1;
-                        }
+                        inserted = line_buffer_push(&buffer, line);
                         omp_unset_lock(&lock);
                     }
                 }
                 fclose(fp);
             }
-            
+
             #pragma omp atomic
             finished_producers++;
         }
         else {
             while (1) {
                 char line[MAXLINE] = "";
-                int taken = 0;
+                int taken;
 
                 omp_set_lock(&lock);
-                if (count > 0) {
-                    count--;
-                    strcpy(line, buffer[count]);
-                    taken = 1;
-                }
+                taken = line_buffer_pop(&buffer, line);
                 omp_unset_lock(&lock);
 
                 if (taken) {
-                    if (strstr(line, search_word) != NULL) {
+                    if (line_matches(line, search_word)) {
                         #pragma omp critical
                         {
                             printf("Consumer %d found match: %s", id, line);
