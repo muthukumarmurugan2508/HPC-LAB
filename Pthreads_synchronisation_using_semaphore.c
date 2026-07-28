@@ -4,6 +4,7 @@
 #include <semaphore.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
 
 #define BUFFER_SIZE 5
 #define TOTAL_STRINGS 20
@@ -88,7 +89,10 @@ void *worker(void *arg) {
         // Print and Save to file
         printf("%s", result);
         pthread_mutex_lock(&mutex);
-        fprintf(fp, "%s", result);
+        if (fprintf(fp, "%s", result) < 0) {
+            fprintf(stderr, "Thread %d: failed to write to result.txt: %s\n",
+                    thread_id, strerror(errno));
+        }
         pthread_mutex_unlock(&mutex);
     }
     pthread_exit(NULL);
@@ -99,19 +103,44 @@ int main() {
     int id1 = 1, id2 = 2, id3 = 3;
     srand(time(NULL));
     fp = fopen("result.txt", "w");
-    if (!fp) return 1;
-    sem_init(&empty, 0, BUFFER_SIZE);
-    sem_init(&full, 0, 0);
-    pthread_mutex_init(&mutex, NULL);
-    pthread_create(&server_thread, NULL, server, NULL);
-    pthread_create(&w1, NULL, worker, &id1);
-    pthread_create(&w2, NULL, worker, &id2);
-    pthread_create(&w3, NULL, worker, &id3);
-    pthread_join(server_thread, NULL);
-    pthread_join(w1, NULL);
-    pthread_join(w2, NULL);
-    pthread_join(w3, NULL);
-    fclose(fp);
+    if (!fp) {
+        fprintf(stderr, "Error: cannot open result.txt for writing: %s\n", strerror(errno));
+        return EXIT_FAILURE;
+    }
+    if (sem_init(&empty, 0, BUFFER_SIZE) != 0 || sem_init(&full, 0, 0) != 0) {
+        fprintf(stderr, "Error: sem_init failed: %s\n", strerror(errno));
+        fclose(fp);
+        return EXIT_FAILURE;
+    }
+    int rc = pthread_mutex_init(&mutex, NULL);
+    if (rc != 0) {
+        fprintf(stderr, "Error: pthread_mutex_init failed: %s\n", strerror(rc));
+        fclose(fp);
+        return EXIT_FAILURE;
+    }
+    if ((rc = pthread_create(&server_thread, NULL, server, NULL)) != 0 ||
+        (rc = pthread_create(&w1, NULL, worker, &id1)) != 0 ||
+        (rc = pthread_create(&w2, NULL, worker, &id2)) != 0 ||
+        (rc = pthread_create(&w3, NULL, worker, &id3)) != 0) {
+        fprintf(stderr, "Error: pthread_create failed: %s\n", strerror(rc));
+        fclose(fp);
+        return EXIT_FAILURE;
+    }
+    if ((rc = pthread_join(server_thread, NULL)) != 0 ||
+        (rc = pthread_join(w1, NULL)) != 0 ||
+        (rc = pthread_join(w2, NULL)) != 0 ||
+        (rc = pthread_join(w3, NULL)) != 0) {
+        fprintf(stderr, "Error: pthread_join failed: %s\n", strerror(rc));
+        fclose(fp);
+        return EXIT_FAILURE;
+    }
+    if (fclose(fp) != 0) {
+        fprintf(stderr, "Error: failed to flush result.txt: %s\n", strerror(errno));
+        sem_destroy(&empty);
+        sem_destroy(&full);
+        pthread_mutex_destroy(&mutex);
+        return EXIT_FAILURE;
+    }
     sem_destroy(&empty);
     sem_destroy(&full);
     pthread_mutex_destroy(&mutex);

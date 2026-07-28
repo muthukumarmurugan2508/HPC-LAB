@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <omp.h>
 
 #define SIZE 10       
@@ -22,7 +23,13 @@ int main() {
             char fname[20];
             sprintf(fname, "file%d.txt", id + 1);
             FILE *fp = fopen(fname, "r");
-            if (fp != NULL) {
+            if (fp == NULL) {
+                #pragma omp critical
+                {
+                    fprintf(stderr, "Producer %d: cannot open %s: %s\n",
+                            id, fname, strerror(errno));
+                }
+            } else {
                 char line[MAXLINE];
                 while (fgets(line, MAXLINE, fp)) {
                     int inserted = 0;
@@ -34,6 +41,13 @@ int main() {
                             inserted = 1;
                         }
                         omp_unset_lock(&lock);
+                    }
+                }
+                if (ferror(fp)) {
+                    #pragma omp critical
+                    {
+                        fprintf(stderr, "Producer %d: error while reading %s: %s\n",
+                                id, fname, strerror(errno));
                     }
                 }
                 fclose(fp);

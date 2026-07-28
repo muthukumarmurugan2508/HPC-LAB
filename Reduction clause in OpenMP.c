@@ -1,14 +1,29 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <omp.h>
 
 int main() {
     int n, i, thread_count;
     double dot_product = 0.0;
     printf("Enter the size of the vectors: ");
-    scanf("%d", &n);
+    if (scanf("%d", &n) != 1) {
+        fprintf(stderr, "Error: failed to read the vector size.\n");
+        return EXIT_FAILURE;
+    }
+    if (n <= 0) {
+        fprintf(stderr, "Error: vector size must be positive (got %d).\n", n);
+        return EXIT_FAILURE;
+    }
     double vecA[n], vecB[n];
     printf("Enter Thread Count: ");
-    scanf("%d", &thread_count);
+    if (scanf("%d", &thread_count) != 1) {
+        fprintf(stderr, "Error: failed to read the thread count.\n");
+        return EXIT_FAILURE;
+    }
+    if (thread_count <= 0) {
+        fprintf(stderr, "Error: thread count must be positive (got %d).\n", thread_count);
+        return EXIT_FAILURE;
+    }
     for(i = 0; i < n; i++) {
         vecA[i] = i + 1.0; 
         vecB[i] = 2.0;     
