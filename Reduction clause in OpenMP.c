@@ -1,14 +1,31 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <omp.h>
+
+#define MAX_VECTOR_SIZE 1000000
+#define MAX_THREAD_COUNT 256
 
 int main() {
     int n, i, thread_count;
     double dot_product = 0.0;
     printf("Enter the size of the vectors: ");
-    scanf("%d", &n);
-    double vecA[n], vecB[n];
+    if (scanf("%d", &n) != 1 || n <= 0 || n > MAX_VECTOR_SIZE) {
+        fprintf(stderr, "Vector size must be between 1 and %d.\n", MAX_VECTOR_SIZE);
+        return 1;
+    }
     printf("Enter Thread Count: ");
-    scanf("%d", &thread_count);
+    if (scanf("%d", &thread_count) != 1 || thread_count <= 0 || thread_count > MAX_THREAD_COUNT) {
+        fprintf(stderr, "Thread count must be between 1 and %d.\n", MAX_THREAD_COUNT);
+        return 1;
+    }
+    double *vecA = malloc((size_t)n * sizeof(double));
+    double *vecB = malloc((size_t)n * sizeof(double));
+    if (vecA == NULL || vecB == NULL) {
+        fprintf(stderr, "Allocation failed.\n");
+        free(vecA);
+        free(vecB);
+        return 1;
+    }
     for(i = 0; i < n; i++) {
         vecA[i] = i + 1.0; 
         vecB[i] = 2.0;     
@@ -29,5 +46,7 @@ int main() {
     printf("\nStep 2: Final Result\n");
     printf("The Dot Product is: %.2f\n", dot_product);
 
+    free(vecA);
+    free(vecB);
     return 0;
 }
