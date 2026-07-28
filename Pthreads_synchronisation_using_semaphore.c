@@ -5,15 +5,11 @@
 #include <string.h>
 #include <time.h>
 
+#include "src/string_tasks.h"
+
 #define BUFFER_SIZE 5
 #define TOTAL_STRINGS 20
-#define MAX_STR_LEN 15
 
-// Task structure
-typedef struct {
-    char data[MAX_STR_LEN + 1];
-    int task_type; 
-} StringTask;
 StringTask work_buffer[BUFFER_SIZE];
 int in = 0;
 int out = 0;
@@ -22,13 +18,7 @@ sem_t empty;
 sem_t full;
 pthread_mutex_t mutex;
 FILE *fp;
-void generate_string(char *str) {
-    int len = (rand() % 5) + 5; 
-    for (int i = 0; i < len; i++) {
-        str[i] = 'a' + (rand() % 26);
-    }
-    str[len] = '\0';
-}
+
 void *server(void *arg) {
     for (int i = 0; i < TOTAL_STRINGS; i++) {
         StringTask t;
@@ -47,6 +37,7 @@ void *server(void *arg) {
     }
     pthread_exit(NULL);
 }
+
 void *worker(void *arg) {
     int thread_id = *(int*)arg;
 
@@ -58,32 +49,9 @@ void *worker(void *arg) {
         processed_count++;
         pthread_mutex_unlock(&mutex);
         sem_post(&empty);
+
         char result[200];
-        if (t.task_type == 0) {
-            char rev[MAX_STR_LEN + 1];
-            int len = strlen(t.data);
-            for (int i = 0; i < len; i++) rev[i] = t.data[len - 1 - i];
-            rev[len] = '\0';
-            sprintf(result, "Thread %d [REVERSE]: %s -> %s\n", thread_id, t.data, rev);
-        }
-        else if (t.task_type == 1) {
-            int len = strlen(t.data);
-            int is_pal = 1;
-            for (int i = 0; i < len / 2; i++) {
-                if (t.data[i] != t.data[len - 1 - i]) {
-                    is_pal = 0;
-                    break;
-                }
-            }
-            sprintf(result, "Thread %d [PALINDROME]: %s -> %s\n", thread_id, t.data, is_pal ? "YES" : "NO");
-        }
-        else {
-            int count = 0;
-            for (int i = 0; t.data[i]; i++) {
-                if (t.data[i] == 'a') count++;
-            }
-            sprintf(result, "Thread %d [FREQ of 'a']: %s -> %d\n", thread_id, t.data, count);
-        }
+        format_task_result(thread_id, &t, result, sizeof(result));
 
         // Print and Save to file
         printf("%s", result);
