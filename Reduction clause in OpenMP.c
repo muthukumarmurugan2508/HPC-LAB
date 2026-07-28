@@ -1,18 +1,18 @@
 #include <stdio.h>
 #include <omp.h>
 
+#include "hpc_utils.h"
+
 int main() {
-    int n, i, thread_count;
+    int i;
     double dot_product = 0.0;
-    printf("Enter the size of the vectors: ");
-    scanf("%d", &n);
+
+    int n = hpc_prompt_int("Enter the size of the vectors: ");
     double vecA[n], vecB[n];
-    printf("Enter Thread Count: ");
-    scanf("%d", &thread_count);
-    for(i = 0; i < n; i++) {
-        vecA[i] = i + 1.0; 
-        vecB[i] = 2.0;     
-    }
+    int thread_count = hpc_prompt_int("Enter Thread Count: ");
+
+    hpc_fill_vector_ramp(vecA, n, 1.0, 1.0);
+    hpc_fill_vector_const(vecB, n, 2.0);
 
     printf("\nStep 1: Calculating individual products and summing them up...\n");
     #pragma omp parallel for num_threads(thread_count) reduction(+:dot_product)

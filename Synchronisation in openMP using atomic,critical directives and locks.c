@@ -3,18 +3,19 @@
 #include <string.h>
 #include <omp.h>
 
-#define SIZE 10       
-#define MAXLINE 100   
+#include "omp_line_buffer.h"
 
-char buffer[SIZE][MAXLINE];
-int count = 0;
+#define SIZE 10       
+#define MAXLINE HPC_LINE_MAX
+
+hpc_line_buffer_t buffer;
 int finished_producers = 0;
 const char *search_word = "important"; 
-omp_lock_t lock;
+
 int main() {
     int producers = 2;
     int consumers = 2;
-    omp_init_lock(&lock);
+    hpc_line_buffer_init(&buffer, SIZE);
     #pragma omp parallel num_threads(producers + consumers)
     {
         int id = omp_get_thread_num();
@@ -25,16 +26,7 @@ int main() {
             if (fp != NULL) {
                 char line[MAXLINE];
                 while (fgets(line, MAXLINE, fp)) {
-                    int inserted = 0;
-                    while (!inserted) {
-                        omp_set_lock(&lock);
-                        if (count < SIZE) {
-                            strcpy(buffer[count], line);
-                            count++;
-                            inserted = 1;
-                        }
-                        omp_unset_lock(&lock);
-                    }
+                    hpc_line_buffer_push(&buffer, line);
                 }
                 fclose(fp);
             }
@@ -45,17 +37,8 @@ int main() {
         else {
             while (1) {
                 char line[MAXLINE] = "";
-                int taken = 0;
 
-                omp_set_lock(&lock);
-                if (count > 0) {
-                    count--;
-                    strcpy(line, buffer[count]);
-                    taken = 1;
-                }
-                omp_unset_lock(&lock);
-
-                if (taken) {
+                if (hpc_line_buffer_try_pop(&buffer, line)) {
                     if (strstr(line, search_word) != NULL) {
                         #pragma omp critical
                         {
@@ -69,6 +52,6 @@ int main() {
         }
     }
 
-    omp_destroy_lock(&lock);
+    hpc_line_buffer_destroy(&buffer);
     return 0;
 }
